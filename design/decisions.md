@@ -314,9 +314,9 @@ security findings are SEC-xx (security audit, 2026-11-25, summarized in
 
 | Item | Proposal | Alternatives considered |
 |---|---|---|
-| rustix ≥ 1.1.6 (`process`, `event`, `fs`) | Approved in substance by K-026; ADR records version and features. Fixes RUSTSEC-2026-0486. | nix (no setpriority), libc (`unsafe`) |
+| rustix ≥ 1.1.6 (`process`, `event`, `fs`, `param`) | Approved in substance by K-026; `param` added by the owner in P-020 for `clock_ticks_per_second()` (lifetime CPU % in `lpm list`, like ps); ADR records version and features. Fixes RUSTSEC-2026-0486. | nix (no setpriority), libc (`unsafe`) |
 | serde (derive) + serde_json | Approved in substance by K-026 | Hand-written JSON (escaping risk) |
-| TUI | ratatui + crossterm, **pending Q-025** | crossterm only (more code, manual terminal restore) |
+| TUI | ratatui + crossterm, **approved by owner (P-017, Q-025)** | crossterm only (more code, manual terminal restore) |
 | GUI | **pending Q-002** after a VM hello-world test of egui and iced (R-007) | gtk4-rs, Slint, Tauri (heavier syntax or a second language) |
 | CLI parsing | By hand with `std::env::args` + `match` | clap (derive macros) |
 | Toolchain | Rust ≥ 1.89 via rustup, for `File::lock` | rustix `flock` instead |

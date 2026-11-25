@@ -3,25 +3,23 @@
 Only the owner can change the phase. Agents record what the owner authorized
 and never authorize themselves.
 
-**Current phase:** DESIGN
-**Set by:** owner (Nour Elghaly), prompt P-005, 2026-11-25
-**Last owner-authorized phase (used by RESUME):** DESIGN
-**Current waterfall step:** 1 — requirements largely approved (project.md §9 status column). The owner directed architecture work in P-011, so an architecture **proposal** (architecture.md, ADR-001 to ADR-013, test-spec.md) now exists, all PROPOSED.
+**Current phase:** DESIGN, moving on without approval gates (owner Moaz Mohamed, P-020, 2026-11-25: "you do not need to approve each step")
+**Set by:** owner (Nour Elghaly), prompt P-005, 2026-11-25; gates removed by owner (Moaz Mohamed), P-020
+**Last owner-authorized phase (used by RESUME):** DESIGN; the agent may continue through the waterfall steps on its own judgment (CLAUDE.md §1, K-038)
+**Current waterfall step:** Person A: step 4 (implementation) done for all Person A modules; 45 unit tests pass on Windows; Linux type-check passes. Not yet run on Linux (B-2). Person B: not started.
 
 ## Authorized scope
 
-- Research, requirements analysis, architecture and design, feasibility
-  analysis, and independent review.
-- Writing design documents in `design/`, but only in sessions launched with
-  the design-edit profile.
+- Everything in the waterfall, in order, on the agent's own judgment
+  (CLAUDE.md §1 as changed in P-020). Every decision is recorded with reasons.
 - Appending to `prompt.md` and `changelog.md`.
 
 ## Not authorized
 
-- Any application source code, `Cargo.toml`, scaffolding, or dependency installation.
-- PLANNING, IMPLEMENTATION and VERIFICATION phases.
-- Editing `project.md`, `CLAUDE.md`, `structure.md` or `.claude/`.
-- Commits and pushes.
+- Editing `project.md` or `CLAUDE.md` unless the owner explicitly asks.
+- Reversing an earlier owner decision (K-xxx) without asking.
+- Installing software on the owner's machine without asking.
+- Commits and pushes unless the owner asks.
 
 ## Outstanding owner approvals
 
@@ -46,6 +44,7 @@ and never authorize themselves.
 | 2026-11-25 | Owner decisions Q-009 to Q-023 (lessons 1–4) | C-007 to C-013 |
 | 2026-11-25 | Survey corrected against primary sources | C-013, C-014 |
 | 2026-11-25 | Requirements rewritten with status column; architecture proposal, ADR-001 to ADR-013, test specification | C-015 |
+| 2026-11-25 | Two-person work split approved; Q-003, Q-025 and REFRESH_INTERVAL decided | C-016 |
 
 ## Unresolved blockers
 

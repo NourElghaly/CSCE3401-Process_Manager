@@ -277,7 +277,7 @@ Edge cases:
 
 | Item | Why | What the team must explain |
 |---|---|---|
-| **rustix** ≥ 1.1.6, features `process`, `event`, `fs` | pidfd, poll, setpriority, `O_NOFOLLOW` open (K-026) | Library generics and an elided lifetime in its function signatures; we write neither. No `unsafe` in our code. |
+| **rustix** ≥ 1.1.6, features `process`, `event`, `fs`, `param` | pidfd, poll, setpriority, `O_NOFOLLOW` open (K-026); clock ticks per second (K-037) | Library generics and an elided lifetime in its function signatures; we write neither. No `unsafe` in our code. |
 | **serde** (derive) + **serde_json** | Audit log and JSON export (K-026) | `#[derive(Serialize, Deserialize)]` is a library macro that writes the code for us |
 | **TUI library** (Q-025) | FR-11 | ratatui: one `terminal.draw(...)` closure; crossterm: library macros |
 | **GUI library** (Q-002) | FR-21 | Closures, implementing a library trait, `Box<dyn>` (egui) or lifetimes in types (iced) |
@@ -308,3 +308,181 @@ Edge cases:
 | NFR-12 | §6 checks, setuid refusal, root warning |
 | NFR-13 | `make_printable` and the `NO_COLOR` check in the interfaces |
 | NFR-14 | proc_reader takes text input |
+
+---
+
+## 11. Function list (waterfall step 2)
+
+Approved per module by the owner. Owner of each module per the work split
+in `roadmap.md`. Signatures are written informally; exact types are fixed in
+`structure.md` (step 3). Where the code differs from these tables (extra
+helpers, a dropped or moved function), `structure.md` lists what was
+actually built and `knowledge.md` K-046 to K-057 say why.
+
+### 11.1 `proc_reader` (Person A), APPROVED (P-018)
+
+| Function | What it does | Why |
+|---|---|---|
+| `list_pids()` | Lists the number-named folders in `/proc` | Starting point for FR-01 |
+| `read_text_file(path)` | Reads bytes and converts them with `from_utf8_lossy`; returns an error instead of crashing | NFR-03, SEC-02 |
+| `parse_stat(text)` | Splits at the last `)`, then reads pid, name, state, ppid, utime, stime, nice, threads, start time and flags | FR-01, sampler, Person B's PID-reuse check (T-014) |
+| `parse_status(text)` | Reads the effective UID, `Tgid` and `VmRSS` (kB) | FR-01 user and memory; Person B's thread check |
+| `parse_cmdline(bytes)` | Turns NUL separators into spaces; empty means no command line | FR-01, FR-05 |
+| `read_process(pid)` | Combines the three above; `None` if the process vanished | FR-01, NFR-03 |
+| `read_process_identity(pid)` | Returns (pid, start time, name) | Hand-over to Person B (signal flow step 5) |
+| `list_thread_ids(pid)`, `read_thread_start_time(pid, tid)` | Read `/proc/<pid>/task/` | Hand-over to Person B (FR-08) |
+| `parse_cpu_totals(text)`, `count_cpus(text)` | Read the first `cpu` line and count the `cpuN` lines in `/proc/stat` | Sampler CPU %, FR-09 |
+| `parse_meminfo(text)` | Reads `MemTotal` and `MemAvailable` | Memory %, FR-09 |
+| `parse_loadavg(text)`, `parse_uptime(text)` | Read the load average and uptime | FR-09 |
+| `count_open_files(pid)` | Counts entries in `/proc/<pid>/fd`; `None` if unreadable ("-") | FR-05 |
+| `parse_cgroup(text)`, `read_cgroup_limits(path)` | Read the v2 `0::/path` line, then `cpu.max`, `memory.max`, `memory.high` | FR-17 (read-only) |
+| `read_process_details(pid, children)` | Collects the `ProcessDetails` for one process; the caller passes the children from `process_view::find_children` | FR-05, FR-17. Added during implementation (P-023): nothing else built `ProcessDetails` |
+
+Kernel threads are detected by the `PF_KTHREAD` bit in the `stat` flags
+field, like htop (K-032, constant `PF_KTHREAD`). Memory comes from `VmRSS`
+(kB) and CPU % is a ratio of tick counts, so neither the page size nor the
+clock-tick rate is needed.
+
+### 11.2 `users` (Person A), APPROVED (P-018)
+
+| Function | What it does | Why |
+|---|---|---|
+| `parse_passwd(text)` | Builds the UID → name table from `/etc/passwd` text | FR-01 user column, FR-03 user filter, FR-14 per-user groups |
+| `user_name_for_uid(table, uid)` | Returns the name, or the number if the UID isn't found | Same as `ps` when a UID has no name |
+| `load_user_table()` | Reads `/etc/passwd` and calls `parse_passwd`; empty table if unreadable | Added during implementation (P-024): something has to read the file |
+
+### 11.3 `sampler` (Person A), APPROVED (P-019)
+
+| Function | What it does | Why |
+|---|---|---|
+| `new_sampler()` | Creates a sampler with no previous readings; first tick shows "-" for CPU %, like top's first screen | FR-01 |
+| `take_snapshot(sampler, user_table)` | Reads every process and the system totals, computes CPU %, saves counters for the next tick | FR-01, FR-09; the one call the TUI, CLI and GUI make |
+| `compute_process_cpu_percent(previous_ticks, current_ticks, total_tick_change, cpu_count)` | Tick change ÷ total tick change × CPU count × 100; subtraction can't go below zero; `None` instead of dividing by zero | FR-01, per core by default (K-013) |
+| `compute_system_cpu_percent(previous_totals, current_totals)` | Busy share of the interval; busy = everything except `idle` and `iowait`, like htop | FR-09 |
+| `convert_to_whole_machine(percent, cpu_count)` | Divides by the CPU count | K-009 switch |
+| `compute_memory_percent(rss_kib, total_kib)` | RSS ÷ total × 100, guarded division | FR-01 |
+| ~~`forget_exited_processes`~~ | Dropped in P-024: `take_snapshot` replaces the whole counter table each tick, which forgets exited processes by itself (K-050) | NFR-10 |
+| `apply_lifetime_cpu_percent(snapshot)`, `read_clock_ticks_per_second()` | Fill every process with the lifetime CPU % for `lpm list`; tick rate from rustix (0 when not on Linux) | K-036, K-037; added in P-024 |
+| `current_time_ms()` | Moved here from `history` (§11.7), because `take_snapshot` needs it first | P-024 |
+| `compute_lifetime_cpu_percent(process_ticks, start_time_ticks, uptime_seconds, ticks_per_second)` | CPU seconds ÷ seconds since start × 100; `None` if started less than a tick ago | `lpm list` lifetime average (K-036), approved P-020 |
+
+Previous counters are keyed by (pid, start time) (SEC-03).
+
+### 11.4 `process_view` (Person A), APPROVED (P-019)
+
+| Function | What it does | Why |
+|---|---|---|
+| `sort_processes(list, column, ascending)` | Sorts with `sort_by` and a short closure | FR-02 |
+| `compare_by_column(a, b, column)` | Compares two processes on one column; missing values ("-") sort last | Keeps the closure to one line |
+| `process_matches_filter(process, filter)` | Name (exact or substring), user, state, hide-kernel-threads | FR-03, K-011 |
+| `apply_filter(list, filter)` | Keeps matching processes (plain `for` loop) | FR-03 |
+| `build_tree(list)` | Rows of process + depth, depth-first; siblings follow the current sort order (like htop); a process whose parent isn't in the list is a root | FR-04 |
+| `find_children(list, pid)` | PIDs of direct children | FR-05; Person B's kill preview |
+| `group_by_user(list)`, `group_by_name(list)` | Process count, total CPU %, total RSS per group | FR-14 |
+
+Tree with a filter: filter first, then build the tree from what's left (K-035).
+
+### 11.5 `format` (Person A), DECIDED by agent (P-020, K-038)
+
+Shared text helpers for the CLI, TUI and GUI, so no interface formats data
+its own way (K-022).
+
+| Function | What it does | Why |
+|---|---|---|
+| `make_printable(text)` | Replaces control characters with `?`, like ps | SEC-02, NFR-03: a process name can't mess up the terminal |
+| `format_kib(kib)` | `512K`, `12.3M`, `1.2G` (powers of 1024, like top) | Memory columns |
+| `format_percent(value)` | One decimal place, or `-` for `None` | CPU % before the second reading (NFR-03) |
+| `format_uptime(seconds)` | `3 days, 04:05:06` | FR-09 |
+| `state_description(state_char)` | `R` → `running`, … (proc_pid_stat(5) list) | FR-05 details, FR-03 help text |
+
+### 11.6 `export` (Person A), DECIDED by agent (P-020)
+
+| Function | What it does | Why |
+|---|---|---|
+| `csv_escape_field(text)` | RFC 4180: quote a field with a comma, quote, CR or LF, and double inner quotes | ADR-011, no csv crate |
+| `csv_header()` | The column names in one line | FR-19 |
+| `process_to_csv_row(process, cpu_mode)` | One process as one CSV line | FR-19 |
+| `processes_to_csv(list, cpu_mode)` | Header plus every row | FR-19 |
+| `processes_to_json(list)` | `serde_json::to_string_pretty` of the list | FR-19, K-026 |
+
+Output goes to standard output and the user redirects it
+(`lpm export --csv > ps.csv`), like `ps` and util-linux `--json` (K-043). The
+GUI (Person B) writes the same text with `std::fs::write`. Spreadsheet formula
+injection (Q-033): documented, not altered, like ps and glances (K-039).
+
+### 11.7 `history` (Person A), DECIDED by agent (P-020)
+
+`lpm record` writes samples; `lpm history` summarizes a recording (FR-16).
+
+| Function | What it does | Why |
+|---|---|---|
+| `record_samples(filter, interval_ms, count, writer)` | Takes a snapshot every interval and writes one CSV row per matching process; flushes after each sample, so Ctrl-C loses nothing (no signal handler needed). Stops after `count` samples, or runs until Ctrl-C if no count, like `top -b -n` | FR-16 |
+| `history_header()` | `time_ms,pid,start_time,name,cpu_percent,rss_kib` | FR-16 |
+| `history_row(time_ms, process)` | One row, fields escaped with `csv_escape_field` | FR-16 |
+| `parse_history_text(text)` | Reads rows back; skips and counts bad lines | FR-16 |
+| `summarize_history(rows)` | Min/avg/max CPU % and RSS for each (pid, start time) | FR-16 |
+| `current_time_ms()` | Moved to `sampler` (P-024) | — |
+
+`HISTORY_SAMPLE_INTERVAL` defaults to `REFRESH_INTERVAL`, changeable with
+`--interval <ms>` (like `top -d`).
+
+### 11.8 `session` (Person A), DECIDED by agent (P-020)
+
+The shared TUI/GUI tick (§2). Person B's GUI uses it too.
+
+| Function | What it does | Why |
+|---|---|---|
+| `new_session(cpu_mode, refresh_interval)` | Creates an `InteractiveSession` with a new sampler and default view | FR-11, FR-21 |
+| `tick_is_due(session, now)`, `time_until_next_tick(session, now)` | When to take the next snapshot; how long to wait for a key | Single-threaded loop (ADR-005) |
+| `run_tick(session)` | Snapshot → `rebuild_view` → Person B's escalation check and rule status (stubs until B delivers) | FR-11, FR-21 |
+| `rebuild_view(session)` | Filter → sort → tree (if on) into `session.rows` | FR-02/03/04 |
+| `selected_process(session)` | Finds the selected process **by identity**, never by row number | SEC-01: the list moves between ticks |
+| `move_selection(session, steps)` | Moves up/down and stores the new identity | Keyboard navigation |
+| `add_message(session, text)` | Adds a status-line message (action results, errors) | Feedback after kill/renice |
+
+### 11.9 `tui` (Person A), DECIDED by agent (P-020)
+
+ratatui + crossterm (K-030). Keys follow htop, plus Enter for details like
+btop, because htop has no details view (K-040).
+
+| Function | What it does | Why |
+|---|---|---|
+| `run_tui(cpu_mode, refresh_interval)` | `ratatui::init()`, main loop, `ratatui::restore()` | FR-11, NFR-11 (init's panic hook restores the terminal) |
+| `wait_for_key(timeout)` | `crossterm::event::poll` + `read`; `None` on timeout | Refresh while waiting for keys |
+| `handle_key(tui_state, session, key)` | Sends the key to the handler for the current mode | FR-11 |
+| `handle_normal_key`, `handle_filter_key`, `handle_signal_menu_key`, `handle_escalation_key`, `handle_confirm_key`, `handle_renice_key` | One handler per mode (`TuiMode`) | Keeps each function short |
+| `draw_screen(frame, tui_state, session)` | Calls the draw functions below | FR-11 |
+| `draw_summary_bar`, `draw_process_table`, `draw_status_line` | Top bar (FR-09), list or tree, messages and key help | FR-11 |
+| `draw_details_popup`, `draw_signal_menu`, `draw_confirm_popup`, `draw_text_input` | Details (FR-05/17), signal choice, kill/renice preview (FR-07), filter/nice/wait input | FR-05, FR-07, FR-08 |
+
+Keys: arrows/PgUp/PgDn move; `F3` or `/` search by name, `F4` or `\` filter;
+`F5` or `t` tree; `F6` or `<`/`>` sort column, `I` invert; `P`/`M` sort by
+CPU/memory; `K` show/hide kernel threads; `F7`/`]` and `F8`/`[` renice; `F9`
+or `k` kill (signal menu → optional escalation wait → preview → confirm);
+`c` CPU-mode switch; Enter details; `F10` or `q` quit.
+
+### 11.10 `cli_view` (Person A), DECIDED by agent (P-020)
+
+Person A's CLI subcommands. `main.rs` (shared) only dispatches.
+
+| Function | What it does | Why |
+|---|---|---|
+| `run_list`, `run_tree`, `run_info`, `run_summary`, `run_groups`, `run_export`, `run_record`, `run_history`, `run_top` | One function per subcommand; each returns an exit code | FR-10 |
+| `parse_view_options(args)` | `--sort <column>`, `--ascending`, `--name <exact>`, `--match <text>`, `--user <name>`, `--state <letter>`, `--all` (kernel threads), `--whole-machine` | FR-02, FR-03, K-009, K-011 |
+| `parse_pid(text)` | Checks a PID is a positive whole number | NFR-09 |
+| `print_process_table`, `print_tree`, `print_details`, `print_summary`, `print_groups` | Plain-text output with `writeln!`; a closed pipe ends quietly (`lpm list \| head`) | FR-10, SEC-13 |
+| `print_view_help(subcommand)` | `--help` text for each subcommand | FR-10 |
+
+Exit codes follow pgrep(1) (ADR-012). `lpm` with no arguments prints help,
+like `kill` and `renice` (Q-034, K-041).
+
+### 11.11 Hand-over contract with Person B
+
+Person A provides: `proc_reader::read_process_identity`, `list_thread_ids`,
+`read_thread_start_time`, `read_process`, `process_view::find_children`,
+`sampler::take_snapshot`, the `session` functions, `format::make_printable`.
+
+Person A needs from Person B (stubs until delivered; exact names come from
+B's function list): prepare a signal for an identity (returns the preview data
+or a refusal), send a prepared signal with optional escalation, check pending
+escalations, prepare and apply a renice, and read the rule engine status.

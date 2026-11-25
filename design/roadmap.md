@@ -16,3 +16,28 @@ feeds the function list and file structure.
 
 Written only after the owner issues `PLAN IMPLEMENTATION`. That command
 authorizes this plan, not code.
+
+## Work split (approved P-017)
+
+| | Person A: viewing and data (Moaz Mohamed) | Person B: actions and safety |
+|---|---|---|
+| FRs | FR-01, 02, 03, 04, 05, 09, 14, 16, 17, 19, FR-11 (TUI) | FR-06, 07, 08, 12, 13, 15, FR-21 (GUI) |
+| Modules | `proc_reader`, `users`, `sampler`, `process_view`, `export`, `history`, `session`, `tui` | `actions`, `audit`, `rules`, `rule_engine`, `engine_lock`, `paths`, `gui` |
+| CLI subcommands | `list`, `tree`, `info`, `summary`, `groups`, `export`, `record`, `history`, `top` | `kill`, `renice`, `log`, `rules check`, `watch`, `gui` |
+| NFRs | NFR-03, NFR-11, NFR-14, `lpm list` part of NFR-05/07 | NFR-01, NFR-04, NFR-12, signal-latency part of NFR-07 |
+
+Shared and written together first: `model` (structs) and the `cli`
+dispatcher. After that, `model` changes only when both agree. NFR-08, 09, 10
+and 13 apply to each person's own code. FR-18 is unassigned while PROPOSED.
+
+Hand-over points and how each is unblocked:
+1. `model` is written together before anything else.
+2. B's actions need A's `/proc/<pid>/stat` and `/proc/<pid>/task` parsers, so
+   A writes those first; B starts with `audit` and the rules parser.
+3. A's TUI calls B's `actions` through agreed signatures; stubs until B delivers.
+4. B's GUI and rule engine take a `Snapshot` as input, so B tests them with
+   hand-built fixture snapshots until A's sampler is ready.
+
+Order of work. A: stat/status parsers, users, sampler, process_view, CLI view
+commands, export/history, session, TUI. B: audit, rules parser, actions, kill
+by name, rule_engine + engine_lock, GUI.

@@ -36,6 +36,42 @@ them. They are never silently deleted.
 | K-025 | **Constants rule:** no number is used without owner approval and a basis (measurement or cited standard default); constants are configurable where sensible; register in `design/constants.md`. | P-011, CLAUDE.md |
 | K-026 | Rules: one line each; duration tracking, matching, retriggering and cooldown must be defined. cgroups: read-only. Export: CSV and JSON; serde_json is used for export and the audit log. Signals: pidfd via rustix, plus PID+start-time validation; the pidfd is taken before confirmation and kept through escalation; never silently fall back to PID-based signalling. | P-011 (Q-019) |
 | K-027 | The escalation wait is given in milliseconds, exactly like util-linux `kill --timeout`. | P-012 (Q-023) |
+| K-028 | **Two-person work split.** Person A (Moaz Mohamed): viewing and data (FR-01–05, 09, 11, 14, 16, 17, 19; TUI). Person B: actions and safety (FR-06, 07, 08, 12, 13, 15; GUI). Details in `roadmap.md`. | P-017 |
+| K-029 | `/proc` is read and parsed with our own code, no procfs/sysinfo crate (Q-003). | P-017 |
+| K-030 | The TUI uses ratatui + crossterm (Q-025). | P-017 |
+| K-031 | `REFRESH_INTERVAL` = 1.5 s, configurable (top/htop default). | P-017 |
+| K-032 | Kernel threads are detected by the `PF_KTHREAD` flag in `/proc/<pid>/stat`, like htop (not by an empty command line, which zombies also have). | P-018 |
+| K-033 | Function lists for `proc_reader` and `users` approved (`architecture.md` §11). | P-018 |
+| K-034 | Tree view: siblings follow the current sort order, like htop. | P-019 |
+| K-035 | Tree view with a filter: filter first, then build the tree; a match whose parent was filtered out becomes a root. | P-019 |
+| K-036 | `lpm list` shows lifetime-average CPU % like `ps` (no sampling wait). Function lists for `sampler` and `process_view` approved (`architecture.md` §11). | P-019 |
+| K-037 | rustix `param` feature gives the clock-tick rate (`clock_ticks_per_second()`, the same source as `ps`); not hard-coded. `sampler` gains `compute_lifetime_cpu_percent`. | P-020 |
+| K-038 | **The agent no longer needs approval for each step or decision** (CLAUDE.md §1 rewritten). It decides, records every decision with reasons, and asks only when a choice is really the owner's. Constants still need a basis. Earlier K-xxx decisions stay in force. | P-020 |
+
+
+## Agent decisions (made under K-038; the owner can override any of them)
+
+| ID | Decision | Why / alternatives | Source |
+|---|---|---|---|
+| K-039 | CSV export does not alter fields that start with `=`, `+`, `-`, `@`; the risk is documented (Q-033). | Standard: ps and glances CSV don't alter data. Alternative: prefix with `'`, which changes the data. | P-020 |
+| K-040 | TUI keys follow htop (F3-F10, `/`, `t`, `P`, `M`, `k`, `q`, ...); Enter opens details like btop. | K-012 baseline: htop is the most-used TUI. Alternative: an own key set users must learn. | P-020 |
+| K-041 | `lpm` with no arguments prints help (Q-034). | Matches kill and renice. Alternative: open the TUI like top, which surprises scripts. | P-020 |
+| K-042 | Unit factors (1024, 1000, 60, 100) are definitions, not tunable constants, so they are not listed in `constants.md` (Q-035). | They can't be tuned; listing them adds noise. | P-020 |
+| K-043 | Export and recording write to standard output; the user redirects to a file. | Like ps and util-linux `--json`. Alternative: an `--output` flag; more code, same result. | P-020 |
+| K-044 | Build toolchain on the Windows development machine: Rust stable, GNU target (`stable-x86_64-pc-windows-gnu`), set for this folder only with `rustup override`. Build from PowerShell, not Git Bash. | The MSVC target needs Visual Studio's `link.exe` and the Windows SDK, which are missing here (several GB to install). The GNU target ships its own linker. Git Bash's own `link` command hides `link.exe`. Linux builds are unaffected. | P-021 |
+| K-045 | Rust edition 2024 in `Cargo.toml`. | The current edition for Rust 1.100; nothing in our style rules depends on the edition. | P-021 |
+| K-046 | `proc_reader::read_process` fills what `/proc/<pid>/` gives; the sampler fills `user_name`, `memory_percent` and `cpu_percent_per_core`. An unreadable UID is stored as `u32::MAX` and shown as "-". | One job per function: those three need the user table, total memory or a previous reading. Alternative: pass all of them into `read_process`. | P-023 |
+| K-047 | Unit-test input (`/proc` text) is written inside each test instead of a `tests/fixtures/` folder. | The lines are short and the reader sees input and expected output together. Alternative: fixture files read with `include_str!`. | P-023 |
+| K-048 | Function parameters: owned `String`/`Vec` for text and values; plain references (`&T`, `&mut T`) for structs and lists a function only reads (`&UserTable`, `&Vec<ProcessInfo>`) or updates in place (`&mut Sampler`). No lifetimes are needed. | Cloning the whole process list or user table on every call would be slow and no clearer. Rust Book ch. 4 covers both. | P-024 |
+| K-049 | rustix is a Linux-only dependency (`[target.'cfg(target_os = "linux")'.dependencies]`). On other systems the clock-tick rate is 0, so lifetime CPU % shows "-". | rustix's `param` module only exists on Unix; this keeps `cargo test` working on Windows/macOS (NFR-14). `cargo check --target x86_64-unknown-linux-gnu` checks the Linux code. | P-024 |
+| K-050 | The sampler rebuilds its counter table each tick instead of deleting entries for exited processes. | Same result (NFR-10) with no extra function. | P-024 |
+| K-051 | Group totals (FR-14) are sorted by CPU %, highest first, then by name, like systemd-cgtop. | K-012 baseline. | P-024 |
+| K-052 | Exit codes 0/1/2/3 as in pgrep(1), defined once in `model.rs`. `lpm` with no subcommand prints help and exits 2 (usage). | ADR-012, constants.md `EXIT_CODE_*`. | P-025 |
+| K-053 | `lpm list`, `tree`, `export` sort by PID by default, like ps; `lpm top` sorts by CPU, highest first, like htop. `lpm summary` shows CPU % since boot (one reading, like vmstat's first line). | K-012 baseline. | P-025 |
+| K-054 | The session keeps only the newest status message, not a list. | Only one is ever shown; a list would need a size limit with no basis (CLAUDE.md numbers rule). | P-025 |
+| K-055 | Screen layout sizes (column widths, the popup margin of one tenth, the 3-line summary) are display choices, not behaviour constants, so they are not in `constants.md` (extends K-042, Q-035). PageUp/PageDown move one screen of rows, like htop, so no page-size number is needed. | They don't change what LPM does, only where text appears. | P-025 |
+| K-056 | `lpm record` writes to standard output itself instead of taking a writer, and primes the CPU counters with one unrecorded snapshot so every recorded row has a CPU value. | Taking a writer would need `&mut dyn Write` (a trait object). CPU % needs two readings. | P-025 |
+| K-057 | Kill and renice keys in the TUI (F9/k, F7/F8) show "needs Person B's actions module" until Person B delivers (hand-over contract §11.11). | Stub agreed in the work split. | P-025 |
 
 ## Technical knowledge
 
