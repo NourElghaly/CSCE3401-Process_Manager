@@ -11,8 +11,8 @@ tool default), OWNER (owner's explicit choice).
 
 | Name | Used by | Proposed value | Basis | Configurable? | Status |
 |---|---|---|---|---|---|
-| `REFRESH_INTERVAL` | FR-11 live view, FR-21 GUI, rule engine tick | candidate 1.5 s | STANDARD: top and htop default 1.5 s (T-032); btop 2 s, GNOME 3 s | yes (proposed) | PENDING (owner) |
-| `LIST_SAMPLE_INTERVAL` | FR-10 `lpm list`: time between the two CPU readings | candidates: none (lifetime average like `ps`), or a priming wait like `top -b -n 1` (100–200 ms by version) | STANDARD: ps(1), procps top.c (T-033) | to decide | PENDING (owner) |
+| `REFRESH_INTERVAL` | FR-11 live view, FR-21 GUI, rule engine tick | **1.5 s** | STANDARD: top and htop default 1.5 s (T-032); btop 2 s, GNOME 3 s | yes | APPROVED (P-017) |
+| `LIST_SAMPLE_INTERVAL` | FR-10 `lpm list` | **none**: `lpm list` shows the lifetime average CPU %, like `ps` | STANDARD: ps(1) (T-033) | no | APPROVED (P-019) |
 | `ESCALATION_WAIT` | FR-07 graceful kill | **no default**: given by the user each time | STANDARD: util-linux `kill --timeout` (T-029, K-020) | always given by the user | APPROVED (P-010) |
 | `ESCALATION_WAIT_UNIT` | FR-07 | milliseconds | STANDARD: util-linux `kill --timeout` (T-029) | — | APPROVED (P-012) |
 | `RULE_COOLDOWN` | FR-15 retriggering | none unless written in the rule (proposal) | design choice to avoid an invented default | per rule | PENDING |
@@ -23,8 +23,9 @@ tool default), OWNER (owner's explicit choice).
 | `RENICE_MAX_PASSES` | ADR-009: how many times to rescan for threads created during a renice | — | STANDARD baseline: KDE does a single pass (T-021) | no | PENDING |
 | `AUDIT_CONCURRENCY_TEST_WRITERS` | test S-06 | — | owner | n/a (test) | PENDING |
 | `AUDIT_LOG_MAX_SIZE` | ADR-010, only if rotation is wanted (Q-030) | none proposed | — | — | PENDING |
-| `HISTORY_SAMPLE_INTERVAL` | FR-16 recording | — | user-given each time (like `kill --timeout`) or `REFRESH_INTERVAL` | — | PENDING |
+| `HISTORY_SAMPLE_INTERVAL` | FR-16 recording | `REFRESH_INTERVAL` (1.5 s), changeable with `--interval <ms>` | STANDARD: `top -d` | yes | DECIDED (agent, P-020) |
 | `NICE_MIN`, `NICE_MAX` | FR-08, rules | −20, 19 | STANDARD: kernel range (T-007) | no | PENDING (definitional) |
 | `COMM_MAX_LENGTH` | rules, kill by name | 15 | STANDARD: kernel `TASK_COMM_LEN` (T-014) | no | PENDING (definitional) |
-| `EXIT_CODE_*` | CLI | 0, 1, 2, 3 | STANDARD: pgrep(1) | no | PENDING |
+| `PF_KTHREAD` | kernel-thread detection (K-011) | `0x00200000` | STANDARD: kernel `include/linux/sched.h`; htop uses this flag | no | APPROVED (P-018) |
+| `EXIT_CODE_*` | CLI | 0, 1, 2, 3 | STANDARD: pgrep(1) | no | DECIDED (agent, P-025) |
 | `AUDIT_FILE_MODE`, `STATE_DIR_MODE`, `RUNTIME_DIR_MODE` | audit log, lock | 0600, 0700, 0700 | STANDARD: K-019, XDG spec (T-043) | no | PENDING |

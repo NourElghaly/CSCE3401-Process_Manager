@@ -1,13 +1,65 @@
 # Code base structure
 
-**Status: not agreed yet.**
+**Status:** Person A's part is written (all of it, P-025). Person B's files
+are listed by name only; their functions come from B's function list. The
+function lists with reasons are in `design/architecture.md` §11; this file
+is the exact list as built.
 
-This file will list every file in the code base, every function in each file,
-and what each one does. It gets filled in during phase 3 of the waterfall
-(see `CLAUDE.md`), after the functional requirements in `project.md` and the
-function list are approved.
+## Application code
 
-## Current repository files (no code yet)
+One Cargo package, one binary named `lpm` (ADR-001). One file per module,
+all directly in `src/` (no sub-folders, so every `mod` line lives in `main.rs`).
+45 unit tests (`cargo test`).
+
+| File | Owner | What it holds | Functions (private ones in brackets) |
+|---|---|---|---|
+| `Cargo.toml` | shared | Package `lpm`, edition 2024. Crates: serde (derive), serde_json, ratatui 0.29 (with crossterm); rustix (`process`, `event`, `fs`, `param`; Linux only, K-049). Later: GUI crate (Q-002) | — |
+| `src/main.rs` | shared | `mod` lines; reads the subcommand and calls its `run_*` function; Person B's subcommands print "not written yet" | `main`, (`print_help`, `refuse_if_setuid`) |
+| `src/model.rs` | shared | Plain structs and enums (below), and the exit codes `EXIT_SUCCESS`, `EXIT_NO_MATCH`, `EXIT_USAGE`, `EXIT_FATAL` | none (data only) |
+| `src/proc_reader.rs` | A | Reads and parses `/proc`. Structs `StatFields`, `StatusFields`, `CpuTotals`, `MemoryTotals`, `LoadAverages`. Constants `PF_KTHREAD`, `CGROUP_LIMIT_FILES` | `list_pids`, `read_text_file`, `parse_stat`, `parse_status`, `parse_cmdline`, `read_process`, `read_process_identity`, `list_thread_ids`, `read_thread_start_time`, `parse_cpu_totals`, `count_cpus`, `parse_meminfo`, `parse_loadavg`, `parse_uptime`, `count_open_files`, `parse_cgroup`, `read_cgroup_limits`, `read_process_details`, (`is_kernel_thread_flag`, `parse_i32_field`, `parse_u32_field`, `parse_u64_field`) |
+| `src/users.rs` | A | UID → user name. Struct `UserTable` | `parse_passwd`, `load_user_table`, `user_name_for_uid` |
+| `src/sampler.rs` | A | CPU %, memory %, snapshots. Struct `Sampler` | `new_sampler`, `take_snapshot`, `compute_process_cpu_percent`, `compute_system_cpu_percent`, `convert_to_whole_machine`, `compute_memory_percent`, `compute_lifetime_cpu_percent`, `apply_lifetime_cpu_percent`, `current_time_ms`, (`read_clock_ticks_per_second`) |
+| `src/process_view.rs` | A | Sort, filter, tree, children, groups | `sort_processes`, `compare_by_column`, `process_matches_filter`, `apply_filter`, `build_tree`, `find_children`, `group_by_user`, `group_by_name`, (`compare_processes`, `compare_numbers`, `add_with_children`, `group_by_keys`) |
+| `src/format.rs` | A | Text helpers for every interface | `make_printable`, `format_kib`, `format_percent`, `format_cpu`, `command_text`, `format_uptime`, `state_description` |
+| `src/export.rs` | A | CSV and JSON export | `csv_escape_field`, `csv_header`, `process_to_csv_row`, `processes_to_csv`, `processes_to_json` |
+| `src/history.rs` | A | `lpm record` / `lpm history`. Structs `HistoryRow`, `HistorySummary` | `record_samples`, `history_header`, `history_row`, `parse_history_text`, `summarize_history`, (`parse_history_line`, `split_csv_line`, `summarize_one_process`) |
+| `src/session.rs` | A | Shared TUI/GUI tick. Struct `InteractiveSession`, constant `DEFAULT_REFRESH_INTERVAL_MS` | `default_live_view_options`, `new_session`, `tick_is_due`, `time_until_next_tick`, `run_tick`, `rebuild_view`, `selected_index`, `selected_process`, `move_selection`, `select_first_match`, `add_message`, (`identity_of`) |
+| `src/tui.rs` | A | Live terminal view (`lpm top`). Enum `TuiMode`, struct `TuiState` | `run_tui`, (`main_loop`, `wait_for_key`, `handle_key`, `handle_normal_key`, `handle_search_key`, `handle_filter_key`, `handle_details_key`, `open_details`, `page_size`, `sort_highest_first`, `next_sort_column`, `draw_screen`, `draw_summary_bar`, `view_settings_text`, `draw_process_table`, `draw_status_line`, `draw_details_popup`, `centered_area`) |
+| `src/cli_view.rs` | A | Viewing subcommands | `run_list`, `run_tree`, `run_info`, `run_summary`, `run_groups`, `run_export`, `run_record`, `run_history`, `run_top`, `parse_view_options`, `parse_pid`, `print_process_table`, `print_details`, `print_summary`, `print_groups`, `print_view_help`, (`run_list_or_tree`, `default_cli_view_options`, `parse_sort_column`, `parse_state`, `parse_positive_number`, `next_value`, `wants_help`, `one_snapshot`, `visible_rows`, `usage_error`, `fatal_error`, `join_numbers`, `print_history_summaries`) |
+| `src/actions.rs` | B | pidfd, signals, renice, escalation | B's list |
+| `src/audit.rs` | B | Audit log write/read/filter | B's list |
+| `src/rules.rs` | B | Rules file parser | B's list |
+| `src/rule_engine.rs` | B | Rule evaluation per tick | B's list |
+| `src/engine_lock.rs` | B | Single rule engine lock | B's list |
+| `src/paths.rs` | B | XDG file locations | B's list |
+| `src/gui.rs` | B | Desktop window | B's list |
+| `src/cli_action.rs` | B | Acting subcommands (`kill`, `renice`, `log`, `rules`, `watch`, `gui`) | B's list |
+
+Unit tests sit at the bottom of each file in a `#[cfg(test)] mod tests`
+block, the way The Rust Book chapter 11 shows. The saved `/proc` text they
+use is written inside the tests, so no separate fixtures folder (K-047).
+
+## `model.rs` structs (shared, from architecture §2)
+
+| Struct / enum | Fields |
+|---|---|
+| `ProcessIdentity` | `pid: i32`, `start_time_ticks: u64`, `name: String` |
+| `ProcessInfo` | `pid`, `ppid`, `start_time_ticks`, `name`, `cmdline: String`, `state: char`, `effective_uid: u32`, `user_name: String`, `nice: i32`, `thread_count: u32`, `rss_kib: u64`, `memory_percent: f64`, `cpu_percent_per_core: Option<f64>`, `cpu_ticks: u64`, `is_kernel_thread: bool` |
+| `SystemInfo` | `cpu_percent: Option<f64>`, `cpu_count: u32`, `memory_total_kib`, `memory_available_kib`, `memory_used_kib: u64`, `load_1`, `load_5`, `load_15: f64`, `uptime_seconds: f64`, `process_count: u32` |
+| `Snapshot` | `taken_at_ms: u64`, `system: SystemInfo`, `processes: Vec<ProcessInfo>` |
+| `CpuMode` | `PerCore`, `WholeMachine` |
+| `SortColumn` | `Pid`, `Ppid`, `User`, `State`, `Nice`, `Cpu`, `Memory`, `Threads`, `Name` |
+| `Filter` | `name_exact: Option<String>`, `name_contains: Option<String>`, `user: Option<String>`, `state: Option<char>`, `show_kernel_threads: bool` |
+| `ViewOptions` | `sort_column`, `ascending: bool`, `filter: Filter`, `tree_mode: bool`, `cpu_mode: CpuMode` |
+| `TreeRow` | `process: ProcessInfo`, `depth: u32` |
+| `GroupTotal` | `key: String`, `process_count: u32`, `cpu_percent: f64`, `rss_kib: u64` |
+| `ProcessDetails` | `info: ProcessInfo`, `status_lines: Vec<String>`, `children: Vec<i32>`, `cgroup_path: Option<String>`, `cgroup_limits: Vec<(String, String)>`, `open_file_count: Option<u32>`, `thread_ids: Vec<i32>` |
+
+`ProcessInfo` derives `Clone`, `Debug` and serde's `Serialize` (for JSON
+export). Person B adds their own structs (`ActionOutcome`, `AuditEntry`, …)
+to `model.rs` together with Person A (work split, `roadmap.md`).
+
+## Repository files (non-code)
 
 | File | Purpose |
 |---|---|
@@ -32,12 +84,12 @@ function list are approved.
 | `.claude/hooks/session-context.sh` | Gives agents the current time, the profile and the phase on each prompt |
 | `design/STATUS.md` | Current phase, authorized scope, approvals, milestones, blockers |
 | `design/decisions.md` | Architecture decision records (ADRs) |
-| `design/architecture.md` | Architecture proposal and approved architecture |
+| `design/architecture.md` | Architecture, and the function list (§11) |
 | `design/research.md` | Research findings with VERIFIED/SECONDARY/ASSUMPTION labels |
 | `design/risks.md` | Risk register |
 | `design/reviews.md` | Design reviews and the evaluation framework |
 | `design/questions.md` | Open questions for the owner |
-| `design/knowledge.md` | Knowledge base: owner decisions, verified facts, hypotheses, lessons |
-| `design/roadmap.md` | Phase roadmap |
-| `design/constants.md` | Register of every numeric constant: value, basis, approval status (owner rule) |
+| `design/knowledge.md` | Knowledge base: owner decisions, agent decisions, verified facts, lessons |
+| `design/roadmap.md` | Phase roadmap and work split |
+| `design/constants.md` | Register of every numeric constant: value, basis, status |
 | `design/test-spec.md` | Test specification: fixtures, unit, functional, safety and non-functional tests |

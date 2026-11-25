@@ -346,3 +346,213 @@ never edited.
     size, history interval, nice range, comm length, exit codes, file modes).
   - `questions.md`: Q-024 to Q-038.
   - No implementation, no code, no dependencies installed.
+
+---
+
+## C-016 — 2026-11-25 14:18 EET
+
+- **Prompt:** P-017 (approves the split proposed in P-016)
+- **Files changed:** `design/roadmap.md`, `design/questions.md`, `design/constants.md`, `design/knowledge.md`, `design/decisions.md`, `design/STATUS.md`
+- **What and why:**
+  - `roadmap.md`: new "Work split" section. Person A (Moaz Mohamed) owns
+    viewing and data: FR-01–05, 09, 11, 14, 16, 17, 19 and modules
+    `proc_reader`, `users`, `sampler`, `process_view`, `export`, `history`,
+    `session`, `tui`. Person B owns actions and safety: FR-06, 07, 08, 12, 13,
+    15, 21 and modules `actions`, `audit`, `rules`, `rule_engine`,
+    `engine_lock`, `paths`, `gui`. `model` and the CLI dispatcher are written
+    together first. Lists the four hand-over points and how each is unblocked.
+  - `questions.md`: Q-003 answered (own `/proc` code), Q-025 answered
+    (ratatui + crossterm); Q-007 notes Person A's name.
+  - `constants.md`: `REFRESH_INTERVAL` approved at 1.5 s, configurable
+    (basis: top and htop default, T-032).
+  - `knowledge.md`: K-028 to K-031 record these owner decisions.
+  - `decisions.md`: ADR-013 TUI row marked approved.
+  - `STATUS.md`: milestone added; implementation is still NOT authorized.
+  - No code written. The phase is still DESIGN.
+
+---
+
+## C-017 — 2026-11-25 14:19 EET
+
+- **Prompt:** P-018
+- **Files changed:** `design/architecture.md`, `design/constants.md`, `design/knowledge.md`
+- **What and why:**
+  - `architecture.md`: new §11 "Function list (waterfall step 2)" with the
+    approved function lists for `proc_reader` and `users` (Person A's first
+    deliverable, which Person B's `actions` depends on).
+  - `constants.md`: `PF_KTHREAD` = `0x00200000` approved (basis: kernel
+    `sched.h`, used by htop).
+  - `knowledge.md`: K-032 (kernel-thread detection by flag), K-033 (lists
+    approved).
+  - No code written.
+
+---
+
+## C-018 — 2026-11-25 14:21 EET
+
+- **Prompt:** P-019
+- **Files changed:** `design/architecture.md`, `design/constants.md`, `design/knowledge.md`
+- **What and why:**
+  - `architecture.md` §11.3 and §11.4: approved function lists for
+    `sampler` and `process_view`.
+  - `constants.md`: `LIST_SAMPLE_INTERVAL` approved as "none" (lifetime
+    average, like `ps`).
+  - `knowledge.md`: K-034 (tree sibling order follows the sort, like htop),
+    K-035 (filter before building the tree), K-036 (lifetime CPU % in
+    `lpm list`; lists approved).
+  - No code written.
+
+---
+
+## C-019 — 2026-11-25 14:25 EET
+
+- **Prompt:** P-020
+- **Files changed:** `CLAUDE.md` (owner asked explicitly), `design/STATUS.md`, `design/knowledge.md`, `design/decisions.md`, `design/architecture.md`
+- **What and why:**
+  - `CLAUDE.md` §1 rewritten at the owner's request: the agent decides and
+    moves between waterfall steps without asking; every decision is still
+    recorded with reasons; constants still need a basis (status APPROVED or
+    DECIDED); earlier owner decisions stay. §2: `structure.md` no longer
+    needs owner approval. §4: crates are recorded in ADR-013 instead of
+    approved. `unsafe` and the advanced-feature list still need the owner.
+  - `STATUS.md`: scope updated to match.
+  - `knowledge.md`: K-037 (rustix `param` for clock ticks), K-038 (the
+    new decision rule).
+  - `decisions.md` ADR-013 and `architecture.md` §9: rustix gains `param`.
+  - `architecture.md` §11.3: `compute_lifetime_cpu_percent` added.
+
+---
+
+## C-020 — 2026-11-25 14:25 EET
+
+- **Prompt:** P-020
+- **Files changed:** `design/architecture.md`, `structure.md`, `design/knowledge.md`, `design/constants.md`, `design/questions.md`
+- **What and why:**
+  - `architecture.md` §11.5–11.11: function lists for the rest of
+    Person A's modules (`format`, `export`, `history`, `session`,
+    `tui`, `cli_view`) and the hand-over contract with Person B.
+    Waterfall step 2 is done for Person A.
+  - `structure.md`: every source file with its owner and functions, and
+    the shared `model.rs` structs. Waterfall step 3 is done for Person A.
+  - `knowledge.md`: new "Agent decisions" table, K-039 to K-043 (CSV
+    formula injection documented only, htop keys in the TUI, help with no
+    arguments, unit factors are definitions, export to standard output).
+  - `constants.md`: `HISTORY_SAMPLE_INTERVAL` decided (default
+    `REFRESH_INTERVAL`, `--interval` like `top -d`).
+  - `questions.md`: Q-008, Q-033, Q-034, Q-035 answered.
+  - No code written yet.
+
+---
+
+## C-021 — 2026-11-25 14:42 EET
+
+- **Prompt:** P-021, P-022
+- **Files changed:** `Cargo.toml` (new), `Cargo.lock` (new, generated), `src/main.rs` (new), `src/model.rs` (new), `.gitignore`, `structure.md`, `design/knowledge.md`
+- **What and why:**
+  - Rust 1.100 installed with rustup (outside the repo). The winget
+    installer failed, so rustup-init was run directly. The GNU toolchain is
+    set for this folder because the Visual Studio linker is missing (K-044).
+  - `Cargo.toml`: package `lpm`, edition 2024 (K-045), one crate so far:
+    serde with derive (already chosen in K-026 / ADR-013), needed for
+    `#[derive(Serialize)]` on `ProcessInfo` (JSON export, FR-19).
+  - `src/model.rs`: the shared structs and enums from `structure.md`,
+    each with a comment. Person B reviews it and adds their structs.
+  - `src/main.rs`: declares `mod model` and a placeholder `main` so the
+    package builds. The dispatcher comes later.
+  - `.gitignore`: ignore `/target` (build output).
+  - `cargo build` succeeds; the only warnings are "never constructed"
+    for structs that later modules will use. `cargo fmt --check` passes.
+
+---
+
+## C-022 — 2026-11-25 14:45 EET
+
+- **Prompt:** P-023
+- **Files changed:** `src/proc_reader.rs` (new), `src/main.rs`, `structure.md`, `design/architecture.md`, `design/knowledge.md`
+- **What and why:**
+  - `src/proc_reader.rs`: every function of the approved list
+    (architecture §11.1) plus `read_process_details`, which builds
+    `ProcessDetails` for FR-05. Parse functions take text, so they are
+    tested without Linux. 13 unit tests cover U-01 (stat: normal line, name
+    with spaces and brackets, negative nice, bad text returns an error),
+    U-02 (status keys, missing keys are None), U-03 (invalid UTF-8), plus
+    kernel-thread flag, cmdline, /proc/stat, meminfo, loadavg, uptime and
+    cgroup parsing. `cargo test`: 13 passed.
+  - Stat numbers are parsed by three plain helpers (`parse_i32_field`,
+    `parse_u32_field`, `parse_u64_field`) instead of one generic function,
+    because CLAUDE.md §4 forbids our own generics.
+  - `src/main.rs`: `mod proc_reader;`.
+  - `structure.md`: proc_reader's structs, constants and extra functions;
+    fixtures folder removed (K-047).
+  - `architecture.md` §11.1: `read_process_details` added.
+  - `knowledge.md`: K-046 (who fills which ProcessInfo fields), K-047
+    (test input inside the tests).
+
+---
+
+## C-023 — 2026-11-25 14:51 EET
+
+- **Prompt:** P-024
+- **Files changed:** `CLAUDE.md` (owner asked), `Cargo.toml`, `Cargo.lock`, `src/users.rs` (new), `src/sampler.rs` (new), `src/process_view.rs` (new), `src/main.rs`, `structure.md`, `design/architecture.md`, `design/knowledge.md`
+- **What and why:**
+  - `CLAUDE.md` §1: the agent must not stop between modules or steps to ask
+    for a go-ahead or announce "next is X"; it keeps working down the work
+    order and reports at the end.
+  - `src/users.rs`: `/etc/passwd` parser, UID → name (3 tests).
+  - `src/sampler.rs`: snapshots, CPU % per core and whole machine, system
+    CPU %, memory %, lifetime CPU % like ps (6 tests, U-05).
+  - `src/process_view.rs`: sort, filter, tree, children, group totals; done
+    in the same go because it is next in the work order (7 tests, U-06).
+  - `Cargo.toml`: rustix added, Linux only (K-049).
+  - `cargo test` on Windows: 29 passed. `cargo check --target
+    x86_64-unknown-linux-gnu`: passes.
+  - `architecture.md` §11.2/11.3: `load_user_table` and
+    `apply_lifetime_cpu_percent` added, `forget_exited_processes` dropped
+    (K-050), `current_time_ms` moved from `history` to `sampler`.
+  - `knowledge.md`: K-048 to K-051.
+
+---
+
+## C-024 — 2026-11-25 15:08 EET
+
+- **Prompt:** P-025
+- **Files changed:** `src/format.rs`, `src/export.rs`, `src/history.rs`, `src/session.rs`, `src/tui.rs`, `src/cli_view.rs` (all new), `src/main.rs` (rewritten), `src/model.rs`, `Cargo.toml`, `Cargo.lock`, `structure.md`, `design/architecture.md`, `design/knowledge.md`, `design/constants.md`, `design/STATUS.md`
+- **What and why:** the rest of Person A's modules, so all of Person A's
+  code (FR-01–05, 09, 10 viewing commands, 11, 14, 16, 17, 19) now exists.
+  - `format.rs`: printable names, sizes, percentages, CPU convention,
+    uptime, state names (U-04).
+  - `export.rs`: CSV by hand (RFC 4180, U-09) and JSON with serde_json.
+  - `history.rs`: `lpm record` and `lpm history` (min/avg/max).
+  - `session.rs`: the shared TUI/GUI tick; selection by identity (SEC-01).
+  - `tui.rs`: `lpm top` with ratatui; htop keys; search, filter, tree,
+    sort, kernel threads, CPU mode, details popup. Kill/renice keys show a
+    message until Person B's actions module exists (K-057).
+  - `cli_view.rs`: `list`, `tree`, `info`, `summary`, `groups`,
+    `export`, `record`, `history`, `top`, with `--help`, input checks
+    (U-12) and pgrep exit codes.
+  - `main.rs`: the dispatcher, help, setuid refusal (NFR-12).
+  - `model.rs`: exit-code constants (K-052).
+  - `Cargo.toml`: serde_json and ratatui 0.29 added (both already chosen
+    in K-026 / K-030).
+  - Two numbers without a basis were removed during the work: a fixed
+    PageUp/PageDown step (now one screen, like htop) and a 20-message
+    limit (now only the newest message is kept, K-054).
+  - `structure.md`: the exact list of files, structs and functions as built.
+  - `knowledge.md`: K-052 to K-057. `constants.md`: `EXIT_CODE_*`
+    decided. `STATUS.md`: Person A's step 4 done.
+  - Checks: `cargo test` 45 passed; `cargo check --target
+    x86_64-unknown-linux-gnu` passes; `cargo fmt --check` passes; on
+    Windows `lpm`, `lpm info abc`, `lpm export`, `lpm kill 5` and
+    `lpm history` give the expected output and exit codes. Not yet run on
+    Linux (no VM, blocker B-2).
+
+---
+
+## C-025 — 2026-11-25 15:10 EET
+
+- **Prompt:** P-026
+- **Files changed:** `prompt.md`, `changelog.md` (this entry); git only otherwise
+- **What and why:** all work from P-016 to P-025 committed on a new branch
+  `person-a-viewing` and pushed to `origin`, for a pull request into
+  `main`. No AI attribution in the commit or PR (CLAUDE.md §3). The `gh`
+  CLI isn't installed, so the PR is opened from the GitHub link.

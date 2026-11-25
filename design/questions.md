@@ -6,12 +6,12 @@ Status: OPEN, ANSWERED (with prompt ID), WITHDRAWN.
 |---|---|---|---|---|
 | Q-001 | The phase is DESIGN, but the functional requirements (waterfall step 1) are not approved yet. Should design start now in parallel, or should the requirements be approved first? | CLAUDE.md §1 says each waterfall phase needs approval before the next. Designing on unapproved requirements risks rework (R-005). | P-005 | ANSWERED (P-006): full waterfall, requirements first |
 | Q-002 | Which Rust GUI library? (egui/eframe, iced, gtk4-rs, Tauri, …) | Needed for FR-21. Determines how much advanced syntax (closures, state patterns) the team must explain. | P-003 | OPEN |
-| Q-003 | Read `/proc` with our own code, or use a crate (`procfs`, `sysinfo`)? | Our own code is more to write but fully explainable. A crate means less code but more hidden behaviour. | P-001 | OPEN |
+| Q-003 | Read `/proc` with our own code, or use a crate (`procfs`, `sysinfo`)? | Our own code is more to write but fully explainable. A crate means less code but more hidden behaviour. | P-001 | ANSWERED (P-017): own code, no crate |
 | Q-004 | How should signals and renice be sent: the `nix` crate (safe wrappers), `libc` (needs `unsafe`), or running the `kill`/`renice` commands? | CLAUDE.md forbids `unsafe` without approval. | P-001 | OPEN |
 | Q-005 | Is it OK for the style rules to use `match`/`if let` instead of `.unwrap()` when reading `/proc`? | Agent-written rule in CLAUDE.md that the owner hasn't confirmed. Relevant to robustness (R-003). | P-001 | OPEN |
 | Q-006 | Which Linux environment for running and testing (VM software and distribution, with a desktop)? | Blocker B-2. | P-003 | OPEN |
-| Q-007 | Team members' names, IDs and roles. | Cover page; `By:` names in prompt.md. | P-001 | OPEN |
-| Q-008 | Should the live terminal view (FR-11) and the GUI (FR-21) share one "engine" module, with the CLI also using it? | Core architecture question. Raise during START DESIGN. | P-005 | OPEN |
+| Q-007 | Team members' names, IDs and roles. | Cover page; `By:` names in prompt.md. | P-001 | OPEN (partly: Person A = Moaz Mohamed, P-017) |
+| Q-008 | Should the live terminal view (FR-11) and the GUI (FR-21) share one "engine" module, with the CLI also using it? | Core architecture question. Raise during START DESIGN. | P-005 | ANSWERED: yes, the `session` module (architecture §2, §11.8) |
 | Q-009 | Apply the survey corrections in RES-001 (15 items) to project.md, and reword gaps G1 and G4 to what is still missing? | Survey accuracy is graded. Gaps must survive the existence of `kill --timeout` and glances actions. | RES-001 | ANSWERED (P-013): A, apply all corrections, add missed facts, reword G1 and G4 (applied in C-013) |
 | Q-010 | Which features does each interface (CLI, TUI, GUI) offer? | Contradiction C-01. Decides how much each interface must implement. | RES-003 | ANSWERED (P-011): option C. FR-01–09 and FR-14 in CLI/TUI/GUI; FR-12 automatic everywhere, plus audit-log viewing/filtering in CLI and GUI; FR-13 CLI; FR-15 CLI (watch)/TUI/GUI; FR-16 CLI; FR-17 read-only in details everywhere; FR-19 export in CLI and GUI. All interfaces use shared backend services. The rule engine needs a defined owner and lifecycle (ADR pending) |
 | Q-011 | Job control and job scheduling (named in the course spec): add requirements, or list them under Won't with a reason? | M-01, M-02. Uncovered spec items. | RES-003 | ANSWERED (P-011): follow the course spec. The spec requires surveying job control and scheduling, not implementing them, so they are surveyed and listed as Won't (matches all standard tools). Interpretation flagged to owner |
@@ -29,7 +29,7 @@ Status: OPEN, ANSWERED (with prompt ID), WITHDRAWN.
 
 | Q-023 | Unit for the escalation wait: milliseconds (exactly like `kill --timeout`) or seconds (like `timeout -k`, systemd, Docker)? | Constants register `ESCALATION_WAIT_UNIT`. | P-010 | ANSWERED (P-012): milliseconds, exactly like kill --timeout |
 | Q-024 | Rule engine ownership: E1 (only `lpm watch` runs rules; TUI/GUI show status and can start/stop it) or E2 (any interface may run rules; others take over)? | ADR-006. Architect recommends E1; E2 risks rules silently stopping when a GUI is minimized. | P-011 (C-015) | OPEN |
-| Q-025 | TUI library: ratatui + crossterm (one closure, automatic terminal restore) or crossterm only (no closures, more code)? | ADR-013, NFR-11. | RES-002 | OPEN |
+| Q-025 | TUI library: ratatui + crossterm (one closure, automatic terminal restore) or crossterm only (no closures, more code)? | ADR-013, NFR-11. | RES-002 | ANSWERED (P-017): ratatui + crossterm |
 | Q-026 | Rules: require at least one matcher (proposed); `user` = effective UID like `pgrep -u` (proposed) or real UID; reload the file on change or only at engine start (proposed)? | ADR-007. | C-015 | OPEN |
 | Q-027 | Renice: ask for confirmation with a preview (proposed; top/htop don't; justified because a normal user can't undo an increase)? | ADR-009. Deviation needs approval (K-012). | C-015 | OPEN |
 | Q-028 | Audit log: record user cancellations (proposed yes)? Store the full command line (security auditor says no, because of secrets)? | ADR-010, SEC-27. | C-015 | OPEN |
@@ -37,9 +37,9 @@ Status: OPEN, ANSWERED (with prompt ID), WITHDRAWN.
 | Q-030 | Audit timestamps in UTC with a hand-written formatter (proposed, no crate) or local time via a date crate? `lpm log --since` relative only? Log rotation: none (proposed) or a size limit? | ADR-010. | C-015 | OPEN |
 | Q-031 | Stopped processes and pausing: send SIGCONT after SIGTERM to a stopped target (systemd does; a deviation from kill/htop)? Refuse SIGSTOP to LPM itself? Rules pausing the desktop shell or the user's terminal: allow, refuse, or warn when loading? | SEC-11, SEC-21. | C-015 | OPEN |
 | Q-032 | On kernels without pidfd: also refuse renice (consistency) or allow it (it never uses pidfd for the actual call)? | SEC-05, ADR-009. | C-015 | OPEN |
-| Q-033 | CSV export: protect against spreadsheet formula injection (prefix fields starting with `=`, `+`, `-`, `@`) or just document it? | ADR-011. | C-015 | OPEN |
-| Q-034 | `lpm` with no arguments: print help (like ps/kill, proposed) or open the TUI (like top)? | ADR-001. | C-015 | OPEN |
-| Q-035 | Do unit factors (60, 1000, 1024, 100) and GUI layout sizes count under the constants rule, or are they exempt as definitions? | K-025. | C-015 | OPEN |
+| Q-033 | CSV export: protect against spreadsheet formula injection (prefix fields starting with `=`, `+`, `-`, `@`) or just document it? | ADR-011. | C-015 | ANSWERED by agent (P-020, K-039) |
+| Q-034 | `lpm` with no arguments: print help (like ps/kill, proposed) or open the TUI (like top)? | ADR-001. | C-015 | ANSWERED by agent (P-020, K-041) |
+| Q-035 | Do unit factors (60, 1000, 1024, 100) and GUI layout sizes count under the constants rule, or are they exempt as definitions? | K-025. | C-015 | ANSWERED by agent (P-020, K-042) |
 | Q-036 | GUI export: a path field with a default location (proposed, no crate) or a native file dialog (needs a crate such as rfd)? | FR-19. | C-015 | OPEN |
 | Q-037 | Show a note in the preview when the target is PID 1 or a container's init ("this process handles the signal; SIGINT to systemd reboots")? Warn or refuse when the GUI runs as root? | SEC-15, SEC-16. | C-015 | OPEN |
 | Q-038 | Approve `cargo audit` (a separate tool) to check dependencies for known vulnerabilities? | SEC-34. | C-015 | OPEN |

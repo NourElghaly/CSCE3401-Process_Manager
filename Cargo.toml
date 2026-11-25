@@ -1,0 +1,19 @@
+[package]
+name = "lpm"
+version = "0.1.0"
+edition = "2024"
+description = "Linux Process Manager (CSCE 3401)"
+
+[dependencies]
+# Used to turn ProcessInfo into JSON for export (K-026, ADR-013).
+serde = { version = "1", features = ["derive"] }
+# JSON export and (Person B) the audit log (K-026, ADR-013).
+serde_json = "1"
+# The live terminal view (K-030, ADR-013). ratatui re-exports crossterm.
+ratatui = "0.29"
+
+# Linux system calls without `unsafe` (K-026, ADR-013): pidfd, poll,
+# setpriority, O_NOFOLLOW open, and the clock-tick rate (K-037).
+# Linux-only, so the parsers still build and test on Windows/macOS.
+[target.'cfg(target_os = "linux")'.dependencies]
+rustix = { version = "1.1.6", features = ["process", "event", "fs", "param"] }
