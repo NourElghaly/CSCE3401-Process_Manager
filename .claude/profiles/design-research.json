@@ -1,0 +1,57 @@
+{
+  "agent": "master",
+  "env": {
+    "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "1",
+    "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "3"
+  },
+  "permissions": {
+    "defaultMode": "default",
+    "disableBypassPermissionsMode": "disable",
+    "allow": [
+      "Read",
+      "Grep",
+      "Glob",
+      "WebSearch",
+      "WebFetch",
+      "Edit(prompt.md)",
+      "Edit(changelog.md)"
+    ],
+    "deny": [
+      "Bash",
+      "NotebookEdit",
+      "Edit(project.md)",
+      "Edit(CLAUDE.md)",
+      "Edit(structure.md)",
+      "Edit(README.md)",
+      "Edit(.claude/**)",
+      "Edit(design/**)",
+      "Edit(src/**)",
+      "Edit(*.rs)",
+      "Edit(Cargo.toml)",
+      "Edit(Cargo.lock)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PROJECT_DIR}\"/.claude/hooks/design-guard.sh research"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PROJECT_DIR}\"/.claude/hooks/session-context.sh research"
+          }
+        ]
+      }
+    ]
+  }
+}
