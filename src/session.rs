@@ -5,12 +5,14 @@
 // logic (K-022). (Person A, architecture §11.8)
 //
 // One tick = take a snapshot, then rebuild the visible rows with the
-// current filter, sort and tree setting. Person B's escalation check and
-// rule-engine status are added to run_tick when the actions module exists
-// (hand-over contract, architecture §11.11).
+// current filter, sort and tree setting, then (Person B) send any SIGKILL
+// escalation that is due and read the rule-engine status (hand-over
+// contract, architecture §11.11).
 
 use std::time::{Duration, Instant};
 
+use crate::actions::{PendingEscalation, check_pending_escalations, user_context};
+use crate::engine_lock::{EngineStatus, read_engine_status};
 use crate::model::{
     CpuMode, Filter, ProcessIdentity, ProcessInfo, Snapshot, SortColumn, TreeRow, ViewOptions,
 };
@@ -23,7 +25,8 @@ use crate::users::{UserTable, load_user_table};
 pub const DEFAULT_REFRESH_INTERVAL_MS: u64 = 1500;
 
 // Everything a live view needs between ticks.
-#[derive(Clone, Debug)]
+// (Not Clone: the pending escalations hold pidfds, which can't be copied.)
+#[derive(Debug)]
 pub struct InteractiveSession {
     pub sampler: Sampler,
     pub user_table: UserTable,
@@ -40,6 +43,13 @@ pub struct InteractiveSession {
     pub last_message: Option<String>,
     pub refresh_interval_ms: u64,
     pub last_tick: Option<Instant>,
+    // "tui" or "gui": written into the audit log for actions (Person B).
+    pub interface_name: String,
+    // SIGKILLs that follow a SIGTERM if the process is still alive at
+    // their deadline (FR-07). Checked every tick, never by waiting.
+    pub pending_escalations: Vec<PendingEscalation>,
+    // Whether `lpm watch` is running the rules (FR-15, ADR-006).
+    pub engine_status: EngineStatus,
 }
 
 // The view the live views start with: sorted by CPU, highest first,
@@ -72,6 +82,9 @@ pub fn new_session(cpu_mode: CpuMode, refresh_interval_ms: u64) -> InteractiveSe
         last_message: None,
         refresh_interval_ms,
         last_tick: None,
+        interface_name: String::from("tui"),
+        pending_escalations: Vec::new(),
+        engine_status: EngineStatus::NotRunning,
     }
 }
 
@@ -103,6 +116,14 @@ pub fn run_tick(session: &mut InteractiveSession) {
         Err(error) => add_message(session, format!("could not read /proc: {}", error)),
     }
     rebuild_view(session);
+
+    // Person B: escalations that are due, and the rule-engine status.
+    let context = user_context(session.interface_name.as_str());
+    let outcomes = check_pending_escalations(&mut session.pending_escalations, &context);
+    for outcome in outcomes {
+        add_message(session, outcome.message);
+    }
+    session.engine_status = read_engine_status();
 }
 
 // Filter → sort → tree (if on) into session.rows (FR-02, 03, 04).

@@ -486,3 +486,23 @@ Person A needs from Person B (stubs until delivered; exact names come from
 B's function list): prepare a signal for an identity (returns the preview data
 or a refusal), send a prepared signal with optional escalation, check pending
 escalations, prepare and apply a renice, and read the rule engine status.
+
+### 12. Person B's modules, as built (P-031)
+
+The exact functions are listed in `structure.md`; the reasons for each design
+choice are in `knowledge.md` K-058 to K-074 and ADR-006 to ADR-013.
+
+| Module | Why it exists | Main entry points |
+|---|---|---|
+| `actions` | The only code that touches pidfds, signals and `setpriority`, so every interface and every rule goes through the same checks and the same audit line (§4, K-022). | `prepare_signal` → `send_prepared_signal` / `cancel_prepared_signal`; `wait_and_escalate` (CLI) and `check_pending_escalations` (TUI/GUI tick); `prepare_signals_by_name`; `prepare_renice` → `apply_renice` |
+| `audit` | FR-12: one JSON line per action in a private, symlink-proof file, written with one locked write so concurrent LPM processes can't mix lines (§6). | `append_audit_entry`, `read_audit_log`, `filter_audit_entries`, `format_time_utc` |
+| `rules` | FR-15: the one-line rule language, parsed by hand, fail-closed with line numbers (§5.1). | `load_rules_file`, `parse_rule_line`, `rule_matches_process` |
+| `rule_engine` | FR-15: per-(rule, pid, start time) timing: duration, edge-triggering, optional cooldown (§5.3). Pure logic, unit-tested with hand-made snapshots. | `evaluate_rules`, `execute_firing` |
+| `engine_lock` | ADR-006 option **E1 (decided, K-058)**: only one `lpm watch` per user, guaranteed by `flock`; observers read its status. | `try_become_engine`, `read_engine_status` |
+| `paths` | XDG locations for the rules file, the audit log and the lock. | `audit_log_path`, `rules_file_path`, `engine_lock_path` |
+| `cli_action` | The `kill`, `renice`, `log`, `rules`, `watch` and `gui` subcommands. | `run_*` |
+| `gui` | FR-21: egui/eframe window on the shared session (K-059). | `run_gui` |
+
+Hand-over contract (§11.11) as delivered: the session's `run_tick` now also
+calls `check_pending_escalations` and `read_engine_status`; the TUI's kill and
+renice keys open previews built by `prepare_signal` / `prepare_renice`.
