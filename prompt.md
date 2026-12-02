@@ -546,3 +546,68 @@ order in the same turn, following the owner's instruction in P-024.
 - **Changelog:** C-025
 
 > now do a pull request
+
+---
+
+## P-027 — 2026-11-25 14:18 EET (re-logged at 2026-11-25 15:23 EET)
+
+- **By:** Nour Elghaly
+- **Session:** A (Nour's session)
+- **Changelog:** C-026
+- **Note:** first logged locally as P-017; that log copy is in git stash@{0} with the duplicate code.
+
+> do person A, a second session is doing person b, uses the multi agent system we talked about
+
+---
+
+## P-028 — 2026-11-25 14:23 EET (re-logged at 2026-11-25 15:23 EET)
+
+- **By:** Nour Elghaly
+- **Session:** A (Nour's session)
+- **Changelog:** C-026
+- **Note:** first logged locally as P-018.
+
+> overwrite the claude.md reuqirment of constantly asking me question work on it now
+
+---
+
+## P-029 — (re-logged at 2026-11-25 15:23 EET)
+
+- **By:** Nour Elghaly
+- **Session:** A (Nour's session)
+- **Changelog:** C-026
+- **Note:** first logged locally as P-019.
+
+> try again
+
+---
+
+## P-030 — 2026-11-25 15:23 EET
+
+- **By:** Nour Elghaly
+- **Session:** A (Nour's session)
+- **Changelog:** C-026
+
+> can you pull and see whats left
+
+---
+
+## P-031 — 2026-11-25 15:56 EET (approximate: logged when the work finished)
+
+- **By:** Nour Elghaly
+- **Session:** A (Nour's session)
+- **Changelog:** C-027
+
+> can you do B now
+
+---
+
+## P-032 — 2026-11-25 16:13 EET
+
+- **By:** Nour Elghaly
+- **Session:** A (Nour's session)
+- **Changelog:** C-028
+
+> yes
+
+(Answer to: "Do you want me to commit this on a branch and open a pull request, like Moaz did for Person A?")

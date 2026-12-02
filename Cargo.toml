@@ -11,6 +11,11 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # The live terminal view (K-030, ADR-013). ratatui re-exports crossterm.
 ratatui = "0.29"
+# The desktop window (FR-21, Q-002, ADR-013). Only the OpenGL ("glow")
+# renderer: it works in more virtual machines than wgpu (R-007). 0.35 is the
+# newest version that builds with Rust 1.94; accesskit adds screen-reader
+# support.
+eframe = { version = "0.35", default-features = false, features = ["glow", "default_fonts", "x11", "wayland", "accesskit"] }
 
 # Linux system calls without `unsafe` (K-026, ADR-013): pidfd, poll,
 # setpriority, O_NOFOLLOW open, and the clock-tick rate (K-037).

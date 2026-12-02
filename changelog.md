@@ -556,3 +556,109 @@ never edited.
   `person-a-viewing` and pushed to `origin`, for a pull request into
   `main`. No AI attribution in the commit or PR (CLAUDE.md §3). The `gh`
   CLI isn't installed, so the PR is opened from the GitHub link.
+
+---
+
+## C-026 — 2026-11-25 15:23 EET
+
+- **Prompts:** P-027 to P-030 (Nour's session)
+- **Files changed:** `prompt.md`, `changelog.md` only (after the pull)
+- **What and why:**
+  - In parallel with Moaz's session, Nour's session had written a second,
+    independent implementation of Person A (uncommitted). Moaz's version
+    (PR #1, commits 4e045ea and 531918e) was already merged on GitHub, so the
+    local duplicate was set aside with `git stash push -u` (stash@{0},
+    recoverable, not committed, not pushed). The repository was then
+    fast-forwarded to origin/main.
+  - The stash also holds that session's local log entries (P-017 to P-019,
+    C-016 and C-017 local numbering, which collided with GitHub's). The
+    prompts are re-logged above as P-027 to P-029.
+  - One finding from the duplicate is worth keeping: on a machine that has
+    been suspended, `/proc/stat` CPU counters lag behind uptime, so lifetime
+    CPU must use uptime × ticks-per-second − start time. Moaz's version
+    already does this.
+- **Verification of the merged Person A code (first run on Linux, closes the
+  "not yet run on Linux" note in STATUS for Person A):**
+  - macOS: `cargo build` OK (3 "never used" warnings for functions kept for
+    Person B); `cargo test` 45/45 passed.
+  - Linux container (Debian, arm64): 45/45 passed, plus real-process checks.
+    - `yes` showed 99.8% against `ps` 99.7%.
+    - Memory matched `free`.
+    - A zombie showed state Z; the name `a) b (c` was parsed correctly.
+    - Tree, groups, CSV/JSON export, and record/history (live CPU 98.9–100.9%) all worked.
+    - A closed pipe gave exit 0; 10 lists during process churn didn't crash.
+    - `lpm top` drew its table in a pseudo-terminal and ran until stopped.
+
+---
+
+## C-027 — 2026-11-25 15:56 EET
+
+- **Prompt:** P-031 (Nour's session)
+- **What:** Person B's part of the work split (FR-06, FR-07, FR-08, FR-12,
+  FR-13, FR-15, FR-21; NFR-01, NFR-04, NFR-12).
+- **Files created:** `src/actions.rs`, `src/audit.rs`, `src/rules.rs`,
+  `src/rule_engine.rs`, `src/engine_lock.rs`, `src/paths.rs`,
+  `src/cli_action.rs`, `src/gui.rs`
+- **Files changed:**
+  - `src/main.rs`: new modules, and the dispatcher now calls Person B's commands.
+  - `src/session.rs` (hand-over contract §11.11): new fields
+    `interface_name`, `pending_escalations` and `engine_status`. `run_tick`
+    now checks escalations and the engine status. The struct is no longer
+    `Clone`, because a pidfd can't be copied.
+  - `src/tui.rs`: the kill and renice keys open preview popups; `q` with
+    escalations still waiting asks twice. `TuiState` is no longer `Clone`.
+  - `Cargo.toml`: added eframe 0.35 (glow renderer).
+  - `structure.md`, `design/architecture.md` (§12), `design/knowledge.md`
+    (K-058 to K-074), `design/questions.md`, `design/constants.md`,
+    `design/STATUS.md`.
+- **Decisions made by the agent** (K-058 to K-074; reasons recorded there):
+  - Q-024 E1: only `lpm watch` runs rules, guarded by a flock.
+  - Q-002 egui/eframe 0.35 with the glow renderer, with its closure
+    exceptions listed in K-059.
+  - Renice asks for confirmation (Q-027).
+  - Cancellations are logged, but command lines are not (Q-028).
+  - Quitting with escalations still waiting asks first (Q-029).
+  - UTC times, relative `--since`, no log rotation (Q-030).
+  - No automatic SIGCONT; LPM refuses every action on itself (Q-031).
+  - Renice is refused too when pidfd is unavailable (Q-032).
+  - GUI export is a path field (Q-036); a warning appears for PID 1 (Q-037);
+    no cargo audit for now (Q-038).
+  - Rule matchers and reload (Q-026); signal names only; kill by name is
+    all-or-nothing; CLI syntax; TUI keys.
+  - `RENICE_MAX_PASSES` = 1, the KDE baseline.
+- **Bug found by the Linux test and fixed:** `lpm rules | head -1` crashed
+  ("failed printing to stdout: Broken pipe"). Every print in `cli_action.rs`
+  now goes through `say()`, which ignores a closed pipe (SEC-13). Re-checked
+  on Linux: no panics, exit 0. Also, "exited within the wait" after
+  `--escalate` is now printed as a normal message, not an error.
+- **Verification:**
+  - macOS: build with no new warnings; `cargo test` 66/66 (45 Person A + 21 Person B).
+  - Linux container (Debian arm64, running as a normal user "alice"): 66/66, plus:
+    - F-07: SIGTERM delivered.
+    - F-13: a SIGTERM-ignoring process got SIGKILL after 1521 ms (wait 1500).
+    - F-12: no SIGKILL when the process exits first.
+    - F-06: a root process gave permission_denied and was untouched.
+    - F-09: a thread ID was refused.
+    - A missing PID was refused.
+    - No terminal and no `--yes`: nothing was sent.
+    - F-27: kill by name hit exactly the 3 `sleep` processes; `sleepy` survived.
+    - F-16: all 5 threads reniced to 10.
+    - F-17: lowering nice was refused (CAP_SYS_NICE); 25 was out of range.
+    - F-24: log folder `drwx------`, file `-rw-------`.
+    - S-06: 20 concurrent writers gave 20 intact lines, 0 damaged.
+    - S-07: a symlink at the log path was refused; the action still happened and the target file was untouched.
+    - FR-15: the rule reniced `yes` to 5 and warned; a second `lpm watch` exited with "already running"; after `kill -9` the status showed "not running"; a rules file writable by others was refused.
+    - TUI: `k` then `n` was logged as cancelled (interface "tui"); `k` then `y` killed the process.
+    - GUI: with no display, a clear message and exit 3. Under Xvfb (software OpenGL) the window ran for 8 s until stopped, with no crash.
+  - Not tested here: the GUI's look and clicks (needs a desktop VM), kernels older than 5.3, and forced PID reuse (S-01, S-03).
+
+---
+
+## C-028 — 2026-11-25 16:13 EET
+
+- **Prompt:** P-032 (Nour's session)
+- **What:** Person B's work (C-027) and its log entries are committed on the
+  branch `person-b-actions`, pushed to GitHub, and opened as a pull request
+  into `main`, the same way Person A arrived (PR #1). Per CLAUDE.md §3 the
+  commit and the pull request carry no AI co-author or attribution line.
+  The pull request is not merged; the owner merges it.

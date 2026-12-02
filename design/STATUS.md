@@ -6,7 +6,7 @@ and never authorize themselves.
 **Current phase:** DESIGN, moving on without approval gates (owner Moaz Mohamed, P-020, 2026-11-25: "you do not need to approve each step")
 **Set by:** owner (Nour Elghaly), prompt P-005, 2026-11-25; gates removed by owner (Moaz Mohamed), P-020
 **Last owner-authorized phase (used by RESUME):** DESIGN; the agent may continue through the waterfall steps on its own judgment (CLAUDE.md §1, K-038)
-**Current waterfall step:** Person A: step 4 (implementation) done for all Person A modules; 45 unit tests pass on Windows; Linux type-check passes. Not yet run on Linux (B-2). Person B: not started.
+**Current waterfall step:** Step 4 (implementation) done for both Person A (P-025) and Person B (P-031). 66 unit tests pass on macOS and Linux; both parts were checked against real processes in a Linux container (C-026, C-027). Next: step 5, testing and benchmarks on the Linux VM (`design/test-spec.md`), then step 6 (report, slides, video).
 
 ## Authorized scope
 
@@ -45,6 +45,8 @@ and never authorize themselves.
 | 2026-11-25 | Survey corrected against primary sources | C-013, C-014 |
 | 2026-11-25 | Requirements rewritten with status column; architecture proposal, ADR-001 to ADR-013, test specification | C-015 |
 | 2026-11-25 | Two-person work split approved; Q-003, Q-025 and REFRESH_INTERVAL decided | C-016 |
+| 2026-11-25 | Person A merged (PR #1) and verified on Linux | C-026 |
+| 2026-11-25 | Person B written (actions, audit, rules, rule engine, engine lock, paths, cli_action, gui; TUI kill/renice wired) and verified on Linux as a normal user | C-027 |
 
 ## Unresolved blockers
 

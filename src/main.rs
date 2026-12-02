@@ -5,13 +5,21 @@
 // run_* function with the rest of the arguments. All real work happens in
 // the modules; this file only dispatches (structure.md).
 
+mod actions;
+mod audit;
+mod cli_action;
 mod cli_view;
+mod engine_lock;
 mod export;
 mod format;
+mod gui;
 mod history;
 mod model;
+mod paths;
 mod proc_reader;
 mod process_view;
+mod rule_engine;
+mod rules;
 mod sampler;
 mod session;
 mod tui;
@@ -49,11 +57,13 @@ fn main() {
         "record" => cli_view::run_record(rest),
         "history" => cli_view::run_history(rest),
         "top" => cli_view::run_top(rest),
-        // Person B: actions and safety (cli_action.rs, not written yet).
-        "kill" | "renice" | "log" | "rules" | "watch" | "gui" => {
-            eprintln!("lpm {}: not written yet (Person B's part)", subcommand);
-            EXIT_FATAL
-        }
+        // Person B: actions and safety.
+        "kill" => cli_action::run_kill(rest),
+        "renice" => cli_action::run_renice(rest),
+        "log" => cli_action::run_log(rest),
+        "rules" => cli_action::run_rules(rest),
+        "watch" => cli_action::run_watch(rest),
+        "gui" => cli_action::run_gui(rest),
         "help" | "--help" | "-h" => {
             print_help();
             EXIT_SUCCESS
@@ -87,7 +97,12 @@ fn print_help() {
     println!("  history    min/avg/max from a recording");
     println!();
     println!("Acting:");
-    println!("  kill, renice, log, rules, watch, gui");
+    println!("  kill PID   send a signal after a preview (or --name NAME)");
+    println!("  renice     change the priority of every thread");
+    println!("  log        the audit log of every action");
+    println!("  rules      check the rules file");
+    println!("  watch      run the rules (one per user)");
+    println!("  gui        desktop window");
 }
 
 // True when the program runs setuid: the real user and the effective user
